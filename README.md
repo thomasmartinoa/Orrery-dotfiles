@@ -58,6 +58,9 @@ Four themes ship with it: **Eclipse** (dark greys), **Zenith** (the same on whit
 - **Web apps**: turn any site into an app with its own window and dock icon.
 - **An `/orrery` skill** for Claude Code, Codex, OpenCode and Gemini: ask for a theme, a widget
   or a fix in plain words.
+- **Coding-agent usage in the bar**: session and weekly limits for Claude Code, Codex and
+  OpenCode, the week's tokens, and a notification at 80% and 95% and when a limit resets.
+  Work and personal accounts side by side (see below).
 
 ## Install
 
@@ -162,6 +165,23 @@ $EDITOR ember/colors.toml        # the name, mode = "dark"|"light", and the colo
 orrery-theme set ember
 orrery-theme-preview ember       # a screenshot for the theme picker
 ```
+
+</details>
+
+<details>
+<summary>Work and personal agent accounts</summary>
+
+If you keep a second account in its own folder (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, …), list it
+in `~/.config/orrery/shell.json` and the usage panel shows both, with an All · Personal · Work
+switch. Launch it with `orrery-agent launch claude:work`.
+
+```json
+"agents": { "profiles": [ { "id": "work", "label": "Work", "dir": "~/Work",
+    "claude": "~/Work/.claude", "codex": "~/Work/.codex",
+    "opencode": { "XDG_DATA_HOME": "~/Work/.opencode/data" } } ] }
+```
+
+`"alerts": false` in the same `agents` block turns the limit notifications off.
 
 </details>
 

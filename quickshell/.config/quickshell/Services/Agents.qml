@@ -8,7 +8,12 @@ import qs.Commons
 // of the default agent's account in the bar, a panel with plan, limits and
 // token counts, right-click to launch. Data comes from
 // `orrery-agent usage-update` (~/.local/state/orrery/agents.json),
-// refreshed every 15 minutes and whenever the panel opens.
+// refreshed every 15 minutes (5 while a limit is past 60%, and right after a
+// busy one resets) and whenever the panel opens.
+//
+// One agent can have several accounts (shell.json › agents.profiles: work and
+// personal). Each is an account with id "claude" or "claude:work"; the panel
+// shows one tab per agent, and `scope` picks one of its accounts or all.
 Singleton {
     id: root
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/orrery-agent"
@@ -17,13 +22,76 @@ Singleton {
     property var data: ({ updated: 0, accounts: [], tokens: { days: [], models: [] } })
     readonly property var accounts: data.accounts || []
     readonly property var noTokens: ({ days: [], models: [], messages: 0, sessions: 0 })
+    // the accounts grouped by agent, in the data's order: [{ agent, name, accounts }]
+    readonly property var groups: {
+        const out = []
+        for (const a of accounts) {
+            const k = a.agent || a.id
+            let g = out.find(x => x.agent === k)
+            if (!g) { g = { agent: k, name: a.name, accounts: [] }; out.push(g) }
+            g.accounts.push(a)
+        }
+        return out
+    }
+    function agentOf(id) { return String(id || "").split(":")[0] }
     // The panel can look at any agent without changing the default (the one
-    // the bar shows and Launch starts); `viewing` is that choice, "" = the default.
+    // the bar shows and Launch starts); `viewing` is that agent, "" = the
+    // default's. `scope` is one of its accounts, "" = all of them.
     property string viewing: ""
-    readonly property string viewId: accounts.some(a => a.id === viewing) ? viewing : defaultAgent
-    readonly property var viewAccount: accounts.find(a => a.id === viewId) || null
-    // the viewed agent's own numbers, never another agent's
-    readonly property var tokens: (data.tokensByAgent || {})[viewId] || noTokens
+    property string scope: ""
+    function view(agent) { viewing = agent; scope = "" }
+    readonly property string viewAgent: groups.some(g => g.agent === viewing) ? viewing
+                                        : defaultAgent ? agentOf(defaultAgent) : ""
+    readonly property var viewGroup: groups.find(g => g.agent === viewAgent) || null
+    readonly property bool multi: !!viewGroup && viewGroup.accounts.length > 1
+    readonly property var viewAccounts: {
+        if (!viewGroup) return []
+        const one = viewGroup.accounts.filter(a => a.id === scope)
+        return one.length ? one : viewGroup.accounts
+    }
+    // the one account shown (an agent with one account, or one picked), else null
+    readonly property var viewAccount: viewAccounts.length === 1 ? viewAccounts[0] : null
+    // what Launch and the star act on: the account shown, else the default
+    // when it is this agent's, else the agent's first account
+    readonly property string viewId: viewAccount ? viewAccount.id
+                                     : !viewGroup ? ""
+                                     : viewGroup.accounts.some(a => a.id === defaultAgent) ? defaultAgent
+                                     : viewGroup.accounts[0].id
+    readonly property var viewAccountOrFirst: viewAccount || viewAccounts[0] || null
+    function account(id) { return accounts.find(a => a.id === id) || null }
+    // the viewed accounts' own numbers, summed when there are several
+    function tokensOf(id) { return (data.tokensByAgent || {})[id] || noTokens }
+    readonly property var tokenParts: viewAccounts.map(a => tokensOf(a.id))
+    readonly property var tokens: tokenParts.length === 1 ? tokenParts[0] : mergeTokens(tokenParts)
+    readonly property var viewStats: {
+        if (viewAccount) return viewAccount.stats || []
+        const out = []
+        for (const a of viewAccounts)
+            (a.stats || []).forEach((s, i) => {
+                if (!out[i]) out[i] = Object.assign({}, s)
+                else if (out[i].kind === s.kind) out[i].value += s.value
+            })
+        return out
+    }
+    function mergeTokens(parts) {
+        const days = [], models = {}
+        for (let i = 0; i < 7; i++) {
+            const d = { date: "", total: 0, output: 0 }
+            for (const t of parts) {
+                const x = (t.days || [])[i]
+                if (x) { d.date = d.date || x.date; d.total += x.total; d.output += x.output }
+            }
+            days.push(d)
+        }
+        for (const t of parts)
+            for (const m of t.models || []) {
+                const x = models[m.model] || (models[m.model] = { model: m.model, total: 0, output: 0 })
+                x.total += m.total; x.output += m.output
+            }
+        return { days: days, models: Object.values(models).sort((a, b) => b.total - a.total),
+                 messages: parts.reduce((s, t) => s + (t.messages || 0), 0),
+                 sessions: parts.reduce((s, t) => s + (t.sessions || 0), 0) }
+    }
     readonly property bool present: accounts.length > 0
     readonly property var primary: accounts.find(a => a.id === defaultAgent) || null
     // the default agent's real session quota, if it has one (Claude's 5h, Codex's 5h)
@@ -31,7 +99,7 @@ Singleton {
     // the configured default, or the first agent found when it is not installed (any more)
     readonly property string configured: (Config.data.agents && Config.data.agents.default) || ""
     readonly property string defaultAgent: accounts.some(a => a.id === configured) ? configured : (accounts[0] ? accounts[0].id : "")
-    function icon(id) { return id === "claude" ? "󰛄" : id === "opencode" ? "code" : id === "codex" ? "terminal" : "smart_toy" }
+    function icon(id) { const a = agentOf(id); return a === "claude" ? "󰛄" : a === "opencode" ? "code" : a === "codex" ? "terminal" : "smart_toy" }
     // The bar's text. It is always something, so the pill (and the panel
     // hanging from it) keeps one width whichever agent is selected: the
     // session quota if there is one, else the busiest limit, else today's tokens.
@@ -112,7 +180,24 @@ Singleton {
         }
     }
     Timer { interval: 60 * 1000; running: true; repeat: true; onTriggered: if (!detect.running) detect.running = true }
-    Timer { interval: 15 * 60 * 1000; running: true; repeat: true; onTriggered: root.refresh() }
+    // Fresh numbers matter while a limit is busy: the alerts (usage.py) at 80
+    // and 95% come from comparing one refresh with the next.
+    readonly property var liveLimits: accounts.filter(a => !a.error && !a.sameAccountAs)
+                                              .reduce((all, a) => all.concat(a.limits || []), [])
+    readonly property bool busyLimit: liveLimits.some(l => l.percent >= 60)
+    Timer { interval: (root.busyLimit ? 5 : 15) * 60 * 1000; running: true; repeat: true; onTriggered: root.refresh() }
+    // and once more just after a limit at 80% or more resets ("free again")
+    Timer {
+        id: resetTick
+        repeat: false
+        onTriggered: root.refresh()
+    }
+    onDataChanged: {
+        const t = (liveLimits || []).filter(l => l.percent >= 80 && l.resets_at)
+                            .map(l => new Date(l.resets_at).getTime()).filter(x => !isNaN(x) && x > Date.now())
+        resetTick.stop()
+        if (t.length) { resetTick.interval = Math.min(...t) - Date.now() + 30000; resetTick.start() }
+    }
     Component.onCompleted: refresh()
 
     IpcHandler {
@@ -121,5 +206,7 @@ Singleton {
         function launch(): void { root.launch("") }
         function style(name: string): void { root.setStyle(name) }
         function session(): string { return root.session ? root.session.percent + "%" : "" }
+        // show one agent in the open panel, and one of its accounts ("" = all)
+        function view(agent: string, account: string): void { root.view(agent); root.scope = account }
     }
 }

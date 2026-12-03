@@ -318,4 +318,33 @@ panel, in Menu › Agents › Usage panel look, or with `orrery-agent style`.
 Rules that kept it from jumping: every section has a reserved height (the
 tallest of any agent), the seven day-bars always exist (their height animates),
 and the bar pill is constant width. A new agent is a token reader (use `Tally`)
-plus a block in `main()`; an agent with no reader still gets a tab.
+plus a block in `collect()`; an agent with no reader still gets a tab.
+
+Accounts: a second set of agent homes (work and personal) is a profile in
+shell.json › `agents.profiles` (`{id, label, dir, claude: "<CLAUDE_CONFIG_DIR>",
+codex: "<CODEX_HOME>", opencode: {<env>}}`; header of `agents/usage.py`). Each
+agent a profile names becomes an account `<agent>:<profile>` beside the plain
+one: its own tab group in the panel (All · Personal · Work switch: limits two
+to a row, tokens stacked), its own line in `orrery-agent list` and the menu,
+and `orrery-agent launch claude:work` starts it with that env in that dir
+(`usage.py --env <id>` is the one place that resolves it; the plain account
+drops a profile's variable inherited from a work shell). The minute-by-minute
+check compares `orrery-agent list` with the account ids, so both must come
+from the same profiles, or it refreshes every minute and the usage API
+answers 429. Codex: live limits come from `codex app-server`
+(`account/rateLimits/read`; its rollout logs only hold the limits as of the
+last session, and a window that has reset since is 0%, not gone); a
+`token_count` event is sometimes written twice (same cumulative total: count
+once), and `output_tokens` already includes reasoning. Two homes on one
+ChatGPT account (`auth.json` › `tokens.account_id`) share limits:
+`sameAccountAs`. Alerts (80/95% crossed, a busy limit reset) are sent by
+usage.py comparing the new numbers with the last file; the shell refreshes
+every 5 min while a limit is past 60% and just after a busy one resets.
+`qs ipc call agents view <agent> <account id or "">` shows one in the open
+panel (for screenshots).
+
+Two traps from that work: an inline `component X: …` declared in a `Panel`
+subclass failed to load ("X is not a type", the whole bar went with it): give
+it its own file and a qmldir line. And a `qs` started by hand in a terminal
+can stay behind as a zombie; `pgrep -x qs` counts it, so shell.sh only counts
+live processes (`-r R,S,D,T,I`).
