@@ -11,8 +11,10 @@ set -u
 
 # Quickshell runs as "qs" or, started by its full name, "quickshell": stop
 # both, and wait until they are gone, or the new one starts beside the old
-# and every screen gets two bars.
-shell_pids() { pgrep -x qs; pgrep -x quickshell; }
+# and every screen gets two bars. Only live ones count: a `qs` run by hand in
+# a terminal can stay behind as a zombie (<defunct>) that no signal removes,
+# and counting it once made restart stop the shell and never start it again.
+shell_pids() { pgrep -x -r R,S,D,T,I qs; pgrep -x -r R,S,D,T,I quickshell; }
 stop() {
     pkill -x hypridle 2>/dev/null
     pkill -x qs 2>/dev/null
