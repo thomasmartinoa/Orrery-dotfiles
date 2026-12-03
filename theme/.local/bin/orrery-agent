@@ -4,6 +4,10 @@
 #   orrery-agent list               agents this machine has (with the default marked)
 #   orrery-agent default [name]     show or set the default agent
 #   orrery-agent launch [name]      open the agent in a terminal (default agent if no name)
+#
+# A name is an agent's command (claude) or, for a second account kept in a
+# profile (shell.json › agents.profiles, see agents/usage.py), command:profile
+# (claude:work): that one starts with the profile's folders and in its dir.
 #   orrery-agent usage-update       refresh ~/.local/state/orrery/agents.json (bar + panel data)
 #   orrery-agent usage              print that data
 #   orrery-agent style [detailed|minimal]   the usage panel's look (show or set)
@@ -30,6 +34,8 @@ have() { command -v "$1" >/dev/null 2>&1; }
 installed() {
     local k
     for k in "${KNOWN[@]}"; do have "${k%%:*}" && printf '%s\t%s\n' "${k%%:*}" "${k#*:}"; done
+    # accounts in profiles (claude:work), when shell.json has any
+    [[ -f "$CONF" ]] && grep -q '"profiles"' "$CONF" && python3 "$COLLECT" --profiles 2>/dev/null
     return 0    # the last agent missing is not an error
 }
 get_default() {
@@ -40,7 +46,8 @@ get_default() {
 }
 set_default() {
     have jq || die "jq is needed to edit $CONF"
-    have "$1" || die "$1 is not installed"
+    have "${1%%:*}" || die "${1%%:*} is not installed"
+    [[ "$1" != *:* ]] || python3 "$COLLECT" --env "$1" >/dev/null || exit 1
     mkdir -p "$(dirname "$CONF")"
     [[ -f "$CONF" ]] || printf '{}\n' > "$CONF"
     local tmp; tmp="$(mktemp)"
@@ -52,19 +59,30 @@ case "${1:-}" in
     list)
         d="$(get_default)"
         installed | while IFS=$'\t' read -r cmd label; do
-            [[ "$cmd" == "$d" ]] && printf '* %-10s %s (default)\n' "$cmd" "$label" || printf '  %-10s %s\n' "$cmd" "$label"
+            [[ "$cmd" == "$d" ]] && printf '* %-14s %s (default)\n' "$cmd" "$label" || printf '  %-14s %s\n' "$cmd" "$label"
         done ;;
     default)
         if [[ -n "${2:-}" ]]; then set_default "$2"; else get_default; fi ;;
     launch)
         agent="${2:-$(get_default)}"
         [[ -n "$agent" ]] || die "no coding agent installed (claude, codex, opencode, …)"
-        have "$agent" || die "$agent is not installed"
+        cmd="${agent%%:*}"
+        have "$cmd" || die "$cmd is not installed"
+        # the account's folder and environment: a profile's, or the plain one
+        # (which drops a profile's variable inherited from a work shell)
+        mapfile -t lines < <(python3 "$COLLECT" --env "$agent") || true
+        [[ ${#lines[@]} -gt 0 ]] || die "no account $agent"
+        dir="${lines[0]}"
+        for kv in "${lines[@]:1}"; do
+            case "$kv" in -*) unset "${kv#-}" ;; *=*) export "${kv?}" ;; esac
+        done
+        cd "$dir" 2>/dev/null || { dir="$HOME"; cd "$HOME"; }
         term="${TERMINAL:-$(cat "$HOME/.config/orrery/defaults/terminal" 2>/dev/null || echo kitty)}"
+        class="agent-${agent//:/-}"
         case "$term" in
-            kitty)     exec setsid -f kitty --class "agent-$agent" --directory "$HOME" -e "$agent" ;;
-            alacritty) exec setsid -f alacritty --class "agent-$agent" --working-directory "$HOME" -e "$agent" ;;
-            *)         exec setsid -f "$term" -e "$agent" ;;
+            kitty)     exec setsid -f kitty --class "$class" --directory "$dir" -e "$cmd" ;;
+            alacritty) exec setsid -f alacritty --class "$class" --working-directory "$dir" -e "$cmd" ;;
+            *)         exec setsid -f "$term" -e "$cmd" ;;
         esac ;;
     style)
         if [[ -n "${2:-}" ]]; then

@@ -17,6 +17,7 @@ PanelSection 1.0 PanelSection.qml
 PanelDivider 1.0 PanelDivider.qml
 IconButton 1.0 IconButton.qml
 Segmented 1.0 Segmented.qml
+HalfLimit 1.0 HalfLimit.qml
 EmptyState 1.0 EmptyState.qml
 VolumeLine 1.0 VolumeLine.qml
 DeviceList 1.0 DeviceList.qml

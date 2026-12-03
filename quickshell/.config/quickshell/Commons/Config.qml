@@ -56,7 +56,12 @@ Singleton {
         // coding agents (orrery-agent): which one SUPER+SHIFT+CTRL+A and the bar launch
         agents: { default: "", style: "detailed" },  // style: detailed | minimal (the usage panel)
         // "Starting <app>…" in the OSD box while an app opens (Services/Launching.qml)
-        launch: { feedback: true }
+        launch: { feedback: true },
+        // low-battery warnings (Services/BatteryWatch.qml): a stage starts at the
+        // percentage or at the minutes left, whichever comes first; at the last
+        // one the card counts down `countdown` s, then `action`: hibernate | suspend | none
+        battery: { low: 20, critical: 10, last: 4, lowMinutes: 20, criticalMinutes: 8, lastMinutes: 3,
+                   action: "hibernate", countdown: 30, sound: true }
     })
 
     property var data: JSON.parse(JSON.stringify(defaults))

@@ -94,7 +94,7 @@ def agents(default):
         if not m:
             continue
         cmd, label = m.group(1), m.group(2)
-        out.append({"id": cmd, "label": label, "icon": AGENT_ICONS.get(cmd, "󰚩"),
+        out.append({"id": cmd, "label": label, "icon": AGENT_ICONS.get(cmd.split(":")[0], "󰚩"),
                     "action": f"orrery-agent launch {cmd}", "checked": cmd == default})
     return out
 
