@@ -18,12 +18,12 @@ PKGS_REPO=(
   xdg-desktop-portal-hyprland polkit-gnome qt5ct qt6ct power-profiles-daemon
   kitty alacritty zsh starship
   neovim fastfetch btop eza
-  grim slurp wl-clipboard cliphist playerctl brightnessctl batsignal ffmpeg hyprsunset
+  grim slurp wl-clipboard cliphist playerctl brightnessctl ffmpeg hyprsunset
   thunar pavucontrol networkmanager nm-connection-editor
   # colours from the wallpaper (orrery-wall-theme) and its file chooser
   matugen zenity
   # what the shell talks to: notifications, volume, bluetooth, battery, links
-  libnotify pipewire pipewire-pulse wireplumber alsa-utils bluez bluez-utils blueman upower xdg-utils
+  libnotify sound-theme-freedesktop pipewire pipewire-pulse wireplumber alsa-utils bluez bluez-utils blueman upower xdg-utils
   ttf-jetbrains-mono-nerd inter-font papirus-icon-theme adw-gtk-theme stow
   # theme engine: renderer, JSON edits, gsettings schema, portal settings backend
   # (GTK4/Zen follow dark/light through it), login screen

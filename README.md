@@ -58,6 +58,10 @@ Four themes ship with it: **Eclipse** (dark greys), **Zenith** (the same on whit
 - **Web apps**: turn any site into an app with its own window and dock icon.
 - **An `/orrery` skill** for Claude Code, Codex, OpenCode and Gemini: ask for a theme, a widget
   or a fix in plain words.
+- **Low-battery warnings you can't miss**: a notification at 20%, then a card in the middle of
+  the screen with a sound at 10% (also over fullscreen apps and Do Not Disturb), and at 4% it
+  hibernates after a 30-second countdown so nothing is lost. A fast drain counts too: the
+  stages also start at 20, 8 and 3 minutes left. Levels in `shell.json` › `battery`.
 - **Coding-agent usage in the bar**: session and weekly limits for Claude Code, Codex and
   OpenCode, the week's tokens, and a notification at 80% and 95% and when a limit resets.
   Work and personal accounts side by side (see below).

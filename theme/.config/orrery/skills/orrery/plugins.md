@@ -343,6 +343,22 @@ every 5 min while a limit is past 60% and just after a busy one resets.
 `qs ipc call agents view <agent> <account id or "">` shows one in the open
 panel (for screenshots).
 
+**Battery warnings** (`Services/BatteryWatch.qml` + `Osd/BatteryAlert.qml`,
+shell.json › `battery`): low (notification), critical (a centred card on every
+screen, layer Overlay, namespace `orrery-battery`, no keyboard focus, so it
+shows over fullscreen and through Do Not Disturb, plus `pw-play` of the
+freedesktop `dialog-warning`), last (the card counts down, then `systemctl
+hibernate`, falling back to nothing when hibernate isn't possible; the
+pre-sleep hook locks). Each stage starts at a percentage *or* UPower's minutes
+left, whichever is first: under a heavy load (30 W+) the battery can go from
+10% to dead in five minutes, and a 5 s notification at 15% (what batsignal
+used to send) goes unseen. The minutes only count a minute after unplugging,
+below 50%, and after 20 s of agreeing. Test without draining:
+`qs ipc call battery test low|critical|last|off` (the countdown then only
+notifies what it would do); `qs ipc call battery status`. UPower's history
+(`busctl call org.freedesktop.UPower <battery path> org.freedesktop.UPower.Device
+GetHistory suu charge 0 5000`, no sudo) shows when and how fast a battery ran out.
+
 Two traps from that work: an inline `component X: …` declared in a `Panel`
 subclass failed to load ("X is not a type", the whole bar went with it): give
 it its own file and a qmldir line. And a `qs` started by hand in a terminal
